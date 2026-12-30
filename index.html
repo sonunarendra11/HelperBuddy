@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>helperBuddy: Your NEET Preparation Partner</title>
+<meta name="claude:search" content="helperBuddy is a NEET study community website with a discussion feed, subject rooms, doubt solving, private messages and a leaderboard. Without a connected database it runs as a demo with sample students and posts.">
+<style>
+:root{--n:#101b4d;--v:#6246ea;--bg:#f5f6ff;--c:#fff;--t:#151a33}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1030;--c:#172052;--t:#eef0ff;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--n);color:#fff;padding:12px 16px}header a{color:#fff;text-decoration:none}
+nav{display:flex;gap:16px;overflow-x:auto;padding-top:8px;white-space:nowrap}
+main{max-width:720px;margin:auto;padding:16px}
+.card{background:var(--c);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 4px 18px #101b4d1a;overflow-wrap:anywhere}
+input,select,textarea,button,.btn{font:inherit;border-radius:10px;border:1px solid #8886;padding:10px;margin:4px 0;background:var(--c);color:var(--t)}
+input,textarea,form select{width:100%}button,.btn{cursor:pointer;display:inline-block;text-decoration:none}
+.p{background:var(--v);color:#fff;border:0}img{max-width:100%;border-radius:12px}.av{width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle}
+small{opacity:.7}a{color:inherit}footer{text-align:center;padding:24px}#toast{position:fixed;bottom:16px;left:16px;right:16px;background:var(--n);color:#fff;padding:12px;border-radius:10px}
+h1{font-size:2rem;line-height:1.15}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(110deg,#101b4d,#2b1f7a)}
+.hero{background:linear-gradient(135deg,#101b4d,#6246ea);color:#fff;border-radius:24px;padding:28px 20px}.hero .btn:not(.p){background:#fff;color:#101b4d}.hero .p{border:1px solid #fff8}
+.stats,.rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stats .card,.rooms .card{margin:0;text-decoration:none}.stats b{display:block;font-size:1.8rem;color:var(--v)}
+.ini{display:inline-grid;place-items:center;background:var(--v);color:#fff;font-weight:700}button,.btn{border-radius:99px;padding:8px 14px}
+html{scroll-behavior:smooth}
+nav{position:fixed;left:0;right:0;bottom:0;background:#101b4df5;margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));gap:6px;justify-content:safe center}
+nav a{font-size:.75rem;text-align:center;padding:4px 10px;border-radius:12px;transition:background .2s}nav a span{display:block;font-size:1.25rem}nav a.on{background:#6246ea}
+body{padding-bottom:84px}#toast{bottom:90px;z-index:9}
+button,.btn,.card{transition:transform .15s,box-shadow .2s}button:active,.btn:active,a.card:active{transform:scale(.95)}
+.enter{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#demo{background:#ffe9a8;color:#3a2c00;text-align:center;padding:6px;font-size:.85rem}
+</style></head><body>
+<header><a href="#home"><svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><path fill="#9d8bff" d="M15 0 30 7 15 14 0 7z"/><path fill="#fff" d="M6 12l9 4 9-4v7q-9 7-18 0z"/></svg> <b>helperBuddy</b></a>
+<nav><a href="#home"><span>🏠</span>Home</a><a href="#feed"><span>💬</span>Feed</a><a href="#ask"><span>❓</span>Doubts</a><a href="#rooms"><span>📚</span>Rooms</a><a href="#messages"><span>✉️</span>Chats</a><a href="#alerts"><span>🔔</span>Alerts</a><a href="#leaders"><span>🏆</span>Ranks</a><a href="#me"><span>👤</span>Profile</a><a href="#admin"><span>🛡️</span>Admin</a></nav></header>
+<div id="demo" hidden>Demo mode: sample students and posts. Changes reset on reload.</div>
+<main id="app">Loading…</main>
+<footer><a href="#about">About, guidelines and privacy</a><br><a href="mailto:support@example.com">Contact support</a></footer><div id="toast" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_='https://owbnjdkpuquqjiuvaven.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im93Ym5qZGtwdXF1cWppdXZhdmVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NTQ1NjMsImV4cCI6MjExNDIzMDU2M30.xCNynpp-hHmlrrxFeYUpF1Y79IxX4VfCG2lLuPBb0DE';
+const ROOMS=['Physics','Physical Chemistry','Organic Chemistry','Inorganic Chemistry','Botany','Zoology','NEET Strategy','Motivation'];
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;setTimeout(()=>t.hidden=true,4000)};
+let db,uid,me,sort='new',search='',online=1;
+const q=async p=>{const r=await p;if(r.error)throw r.error;return r.data};
+const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+const btn=(a,id,label,c='')=>`<button class="${c}" data-a="${a}" data-id="${id}">${label}</button>`;
+const who=p=>`${p.avatar?`<img class="av" alt="" src="${esc(p.avatar)}">`:`<span class="av ini">${esc(p.username[0].toUpperCase())}</span>`} <b>@${esc(p.username)}</b>`;
+const when=d=>{const m=Math.floor((Date.now()-new Date(d))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' h ago':new Date(d).toLocaleDateString()};
+const tab=()=>document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+(location.hash.slice(1).split('/')[0]||'home')));
+const POSTS='*,p:profiles!posts_author_fkey(username,avatar),likes(user_id),comments(count)';
+const card=x=>`<article class="card">${who(x.p)} <small>${esc(x.room)}, ${when(x.created_at)}</small>
+<h3><a href="#post/${x.id}">${esc(x.title)}</a></h3><p>${esc(x.body)}</p>${x.image?`<img alt="Attached question or note" src="${esc(x.image)}">`:''}
+<div>${x.kind==='doubt'?(x.solved?'Solved':'Unsolved'):''}</div>
+${btn('like',x.id,'Like '+x.likes.length)} <a class="btn" href="#post/${x.id}">Comments ${x.comments[0].count}</a> ${btn('save',x.id,'Bookmark')} ${btn('share',x.id,'Share')} ${btn('report',x.id,'Report')}${x.author===uid||me?.admin?btn('del',x.id,'Delete'):''}</article>`;
+const list=(a,empty='Nothing here yet. Start the first discussion.')=>a.map(card).join('')||`<p class="card">${empty}</p>`;
+const form=(f,inner,label)=>`<form class="card" data-f="${f}">${inner}<button class="p">${label}</button></form>`;
+const postForm=(kind,room)=>form('post',`<input type="hidden" name="kind" value="${kind}"><select name="room">${opts(ROOMS,room)}</select>
+${kind==='doubt'?'<input name="chapter" placeholder="Chapter" required maxlength="99">':''}<input name="title" placeholder="Title" required minlength="5" maxlength="150"><textarea name="body" placeholder="Details" required maxlength="5000"></textarea><label>Image (up to 2 MB)<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>`,kind==='doubt'?'Post doubt':'Publish post');
+const login=()=>form('auth',`<h2>Join helperBuddy</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required><label><input type="checkbox" name="new" style="width:auto"> Create a new account</label><br>`,'Continue')+btn('google','','Continue with Google');
+const profileForm=()=>form('profile',`<h2>Your profile</h2><input name="username" placeholder="username (a-z, 0-9, _)" pattern="[a-z0-9_]{3,20}" required value="${esc(me?.username)}"><select name="target">${opts(['2027','2028','2029','Other'],me?.target)}</select><input name="interests" placeholder="Interests: Physics, Chemistry, Biology" value="${esc(me?.interests)}"><label>Profile picture<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>`,'Save profile');
+
+async function view(){
+ const [r,arg]=location.hash.slice(1).split('/').map(decodeURIComponent);
+ if(uid&&!me)return profileForm();
+ if(['ask','messages','alerts','me','admin'].includes(r)&&!uid)return login();
+ if(r==='login')return login();
+ if(!r||r==='home'){
+  const n=async(t,f)=>{let x=db.from(t).select('*',{count:'exact',head:true});if(f)x=x.eq('solved',true);const y=await x;if(y.error)throw y.error;return y.count};
+  const [s,p,d,recent]=await Promise.all([n('profiles'),n('posts'),n('posts',1),q(db.from('posts').select(POSTS).order('created_at',{ascending:false}).limit(30))]);
+  const hot=[...recent].sort((a,b)=>b.likes.length+b.comments[0].count-a.likes.length-a.comments[0].count).slice(0,3);
+  return `<section class="hero"><h1>Your NEET Journey Just Got a Buddy!</h1><p>Ask doubts, share knowledge, connect with aspirants, and achieve your medical dreams together.</p><a class="btn p" href="#login">Join Community</a> <a class="btn" href="#feed">Explore Discussions</a></section>
+  <h2>Community today</h2><div class="stats">${[[s,'Students'],[p,'Discussions'],[d,'Doubts solved'],[online,'Online now']].map(([v,l])=>`<div class="card"><b>${v}</b>${l}</div>`).join('')}</div>
+  <h2>Why join</h2><p class="card">Get doubts answered by fellow aspirants, revise by explaining, and stay consistent with people working toward the same exam.</p>
+  <h2>Trending</h2>${list(hot)}<h2>Recent questions</h2>${list(recent.filter(x=>x.kind==='doubt').slice(0,3),'No questions yet.')}
+  <h2>Sample testimonial</h2><p class="card">“Explaining one doubt a day helped my revision.” <small>Sample content, not a real member</small></p>`}
+ if(r==='rooms'&&!arg)return '<h2>Subject rooms</h2><div class="rooms">'+ROOMS.map((x,i)=>`<a class="card" href="#rooms/${encodeURIComponent(x)}">${['⚛️','🧪','⌬','🔬','🌿','🐸','🎯','🔥'][i]}<br><b>${x}</b></a>`).join('')+'</div>';
+ if(['feed','rooms','ask'].includes(r)){
+  let x=db.from('posts').select(POSTS).order('created_at',{ascending:false}).limit(100);
+  if(r==='rooms')x=x.eq('room',arg);
+  if(r==='ask'){x=x.eq('kind','doubt');if(arg)x=x.eq('solved',arg==='solved')}
+  let a=(await q(x)).filter(p=>(p.title+p.body).toLowerCase().includes(search));
+  const score=p=>p.likes.length+2*p.comments[0].count;
+  if(sort==='popular')a.sort((a,b)=>b.likes.length-a.likes.length);
+  if(sort==='trending'){const h=p=>score(p)/((Date.now()-new Date(p.created_at))/36e5+2);a.sort((a,b)=>h(b)-h(a))}
+  return `<h2>${esc(r==='ask'?'Ask a doubt':arg||'NEET discussion')}</h2>${uid?postForm(r==='ask'?'doubt':'post',arg):'<a class="btn p" href="#login">Log in to post</a>'}
+  ${r==='ask'?'<a class="btn" href="#ask">All</a> <a class="btn" href="#ask/solved">Solved</a> <a class="btn" href="#ask/unsolved">Unsolved</a>':''}
+  <form data-f="search"><input name="s" placeholder="Search recent discussions" value="${esc(search)}"></form>${['new','trending','popular'].map((s,i)=>btn('sort',s,['Latest','Trending','Most popular'][i],s===sort?'p':'')).join(' ')}${list(a)}`}
+ if(r==='post'){
+  const x=await q(db.from('posts').select(POSTS).eq('id',arg).single());
+  const c=await q(db.from('comments').select('*,p:profiles!comments_author_fkey(username,avatar)').eq('post_id',arg).order('id'));
+  return card(x)+c.map(k=>`<div class="card">${who(k.p)} <small>${when(k.created_at)}</small>${k.accepted?' <b>Accepted answer</b>':''}<p>${esc(k.body)}</p>${x.kind==='doubt'&&x.author===uid&&k.author!==uid?btn('accept',k.id,'Accept answer'):''}${k.author===uid||me?.admin?btn('delc',k.id,'Delete'):''}</div>`).join('')+(uid?form('comment',`<input type="hidden" name="post_id" value="${x.id}"><textarea name="body" placeholder="Write a reply" required maxlength="2000"></textarea>`,'Reply'):login())}
+ if(r==='messages'){
+  const m=await q(db.from('messages').select('*,s:profiles!messages_sender_fkey(username),t:profiles!messages_recipient_fkey(username)').order('id',{ascending:false}).limit(200));
+  if(!arg){const seen={};m.forEach(x=>{const o=x.sender===uid?x.recipient:x.sender;seen[o]??={name:(x.sender===uid?x.t:x.s).username,n:0};if(!x.read&&x.recipient===uid)seen[o].n++});
+   return '<h2>Messages</h2>'+form('find','<input name="username" placeholder="Start a chat: enter a username" required>','Open chat')+(Object.entries(seen).map(([id,v])=>`<a class="card" style="display:block" href="#messages/${id}">@${esc(v.name)} ${v.n?`<b>${v.n} unread</b>`:''}</a>`).join('')||'<p class="card">No conversations yet.</p>')}
+  const o=await q(db.from('profiles').select('username').eq('id',arg).single());
+  await q(db.from('messages').update({read:true}).eq('sender',arg).eq('recipient',uid).eq('read',false));
+  return `<h2>@${esc(o.username)}</h2>${btn('block',arg,'Block')} ${btn('unblock',arg,'Unblock')} ${btn('reportu',arg,'Report user')}`+m.filter(x=>x.sender===arg||x.recipient===arg).reverse().map(x=>`<div class="card"><small>${x.sender===uid?'You':esc(o.username)}, ${when(x.created_at)}</small><br>${esc(x.body)}</div>`).join('')+form('msg',`<input type="hidden" name="recipient" value="${esc(arg)}"><input name="body" placeholder="Message" required maxlength="2000">`,'Send')}
+ if(r==='alerts'){const a=await q(db.from('notifications').select().order('id',{ascending:false}).limit(50));
+  return '<h2>Notifications</h2>'+btn('readall','','Mark all read')+(a.map(n=>`<p class="card">${n.read?esc(n.text):`<b>${esc(n.text)}</b>`} <small>${when(n.created_at)}</small></p>`).join('')||'<p class="card">No notifications.</p>')}
+ if(r==='leaders'){const a=await q(db.from('leaderboard').select().order('points',{ascending:false}).limit(20));
+  return '<h2>Helpful buddies</h2><p>Post: 2 points. Answer: 5. Accepted answer: 15 more.</p>'+a.map((p,i)=>`<p class="card">${i+1}. @${esc(p.username)}: <b>${p.points}</b> ${p.points>=50?'(Helpful Buddy)':''}</p>`).join('')}
+ if(r==='me'){
+  const [mine,ans,saved]=await Promise.all([q(db.from('posts').select(POSTS).eq('author',uid)),q(db.from('comments').select('post_id,body').eq('author',uid)),q(db.from('bookmarks').select('post_id'))]);
+  const s=saved.length?await q(db.from('posts').select(POSTS).in('id',saved.map(x=>x.post_id))):[];
+  return `<h2>Welcome, @${esc(me.username)}</h2>${profileForm()}${btn('logout','','Log out')}<h3>My posts and questions</h3>${list(mine)}<h3>My answers</h3>${ans.map(a=>`<a class="card" style="display:block" href="#post/${a.post_id}">${esc(a.body)}</a>`).join('')||'<p>No answers yet.</p>'}<h3>Saved</h3>${list(s,'No saved posts.')}`}
+ if(r==='admin'){if(!me.admin)return '<p class="card">Admins only.</p>';
+  const [rep,users]=await Promise.all([q(db.from('reports').select()),q(db.from('profiles').select().limit(200))]);
+  return '<h2>Reports</h2>'+(rep.map(x=>`<p class="card">${esc(x.reason)} ${x.post_id?`<a href="#post/${x.post_id}">View post</a>`:'User: @'+esc(users.find(u=>u.id===x.user_id)?.username)} ${btn('dismiss',x.id,'Dismiss')}</p>`).join('')||'<p>No open reports.</p>')+'<h2>Students</h2>'+users.map(u=>`<p class="card">@${esc(u.username)} ${btn(u.banned?'unban':'ban',u.id,u.banned?'Restore':'Suspend')}</p>`).join('')}
+ return `<h2>About helperBuddy</h2><p class="card">A study and mentorship community for NEET aspirants.</p><h3>Community guidelines</h3><p class="card">Be kind. Stay on topic. Don’t share phone numbers, addresses or other private details. Report anything that makes you uncomfortable.</p><h3>Privacy and terms</h3><p class="card">Posts and profiles are public. Messages are visible to sender and recipient through the site, and site operators with database access can read them. This is draft text: replace it with your reviewed policy and terms.</p>`;
+}
+let run=0;
+async function render(){const n=++run;try{const h=await view();if(n===run)app.innerHTML=h}catch(e){if(n===run)app.innerHTML=`<p class="card">Couldn’t load this page: ${esc(e.message)}</p>`}}
+async function upload(f){if(!f?.size)return;if(f.size>2097152)throw Error('Image must be under 2 MB');const path=uid+'/'+crypto.randomUUID();await q(db.storage.from('images').upload(path,f));return db.storage.from('images').getPublicUrl(path).data.publicUrl}
+const need=()=>{if(!uid){location.hash='login';throw Error('Log in first')}};
+document.addEventListener('submit',async e=>{e.preventDefault();const el=e.target,f=el.dataset.f,d=Object.fromEntries(new FormData(el)),b=el.querySelector('button');if(b)b.disabled=true;
+ try{
+  if(f==='search'){search=d.s.toLowerCase()}
+  else if(f==='auth'){const c={email:d.email,password:d.password};const r=await q(d.new?db.auth.signUp(c):db.auth.signInWithPassword(c));if(!r.session)toast('Check your email to confirm');else location.hash='feed';return}
+  else{need();const file=d.file;delete d.file;const url=await upload(file);
+   if(f==='profile'){if(url)d.avatar=url;await q(me?db.from('profiles').update(d).eq('id',uid):db.from('profiles').insert({...d,id:uid}));me=await q(db.from('profiles').select().eq('id',uid).single());toast('Profile saved')}
+   if(f==='post'){if(url)d.image=url;await q(db.from('posts').insert(d))}
+   if(f==='comment')await q(db.from('comments').insert(d));
+   if(f==='msg')await q(db.from('messages').insert(d));
+   if(f==='find'){const p=await q(db.from('profiles').select('id').eq('username',d.username.toLowerCase()).single());location.hash='messages/'+p.id;return}}
+  await render();
+ }catch(x){toast(x.message)}finally{if(b)b.disabled=false}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,id}=b.dataset;
+ try{
+  if(a==='sort'){sort=id;return render()}
+  if(a==='google')return await q(db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}}));
+  if(a==='share'){await navigator.clipboard.writeText(location.href.split('#')[0]+'#post/'+id);return toast('Link copied')}
+  need();
+  if(a==='logout'){await q(db.auth.signOut());location.hash='home';return}
+  if(a==='like'){const r=await db.from('likes').insert({post_id:id});if(r.error?.code==='23505')await q(db.from('likes').delete().eq('post_id',id).eq('user_id',uid));else if(r.error)throw r.error}
+  if(a==='save'){const r=await db.from('bookmarks').insert({post_id:id});if(r.error?.code==='23505')await q(db.from('bookmarks').delete().eq('post_id',id).eq('user_id',uid));else if(r.error)throw r.error;toast(r.error?'Bookmark removed':'Bookmarked')}
+  if(a==='report'||a==='reportu'){await q(db.from('reports').insert({[a==='report'?'post_id':'user_id']:id,reason:'Reported by a student'}));toast('Report sent')}
+  if(a==='del'){await q(db.from('posts').delete().eq('id',id));location.hash='feed'}
+  if(a==='delc')await q(db.from('comments').delete().eq('id',id));
+  if(a==='accept')await q(db.rpc('accept',{cid:id}));
+  if(a==='block'){await q(db.from('blocks').insert({blocked:id}));toast('User blocked')}
+  if(a==='unblock'){await q(db.from('blocks').delete().eq('blocked',id));toast('User unblocked')}
+  if(a==='readall')await q(db.from('notifications').update({read:true}).eq('read',false));
+  if(a==='dismiss')await q(db.from('reports').delete().eq('id',id));
+  if(a==='ban'||a==='unban')await q(db.rpc('ban',{uid:id,state:a==='ban'}));
+  render();
+ }catch(x){toast(x.message)}});
+function demoDb(){
+ const ago=h=>new Date(Date.now()-h*36e5).toISOString();let id=100,cb,session={user:{id:'u0'}};
+ const T={profiles:['you_demo','aanya_bio','rohan_phy','meera_chem','kabir_28'].map((u,i)=>({id:'u'+i,username:u,target:'2027',interests:'Biology',admin:!i,banned:false})),
+ posts:[['u2','Physics','doubt','Why is work zero in uniform circular motion?','The force is clearly acting, so why is no work done?','Work, Energy and Power',true,2],
+ ['u4','Organic Chemistry','doubt','SN1 vs SN2: how do you decide quickly?','I get confused when the substrate is secondary.','Haloalkanes',false,5],
+ ['u1','Botany','post','My trick for C3 vs C4 plants','I draw both cycles side by side once a week and mark where CO2 is first fixed.',null,false,9],
+ ['u3','Motivation','post','Small win today','Finished a full chapter revision before lunch. What did you finish?',null,false,20],
+ ['u1','Zoology','doubt','What starts the heartbeat?','Is it the SA node or a signal from the brain?','Body Fluids and Circulation',true,30]]
+ .concat([['u3','Physical Chemistry','post','How I revise mole concept','Ten mixed numericals every Sunday, then I note each mistake in one line.',null,false,3],['u2','Inorganic Chemistry','doubt','Why is BF3 a Lewis acid?','Is it only because of the incomplete octet?','Chemical Bonding',false,1],['u4','NEET Strategy','post','How do you review mock tests?','I spend more time on wrong answers than on the test itself now. What works for you?',null,false,7]]).map((a,i)=>({id:i+1,author:a[0],room:a[1],kind:a[2],title:a[3],body:a[4],chapter:a[5],solved:a[6],created_at:ago(a[7])})),
+ comments:[[1,'u3','The force is perpendicular to the velocity at every instant, so F·ds is zero.',true],[5,'u2','The SA node starts it. Nerves only change the rate.',true],[2,'u1','Check the solvent too: polar protic favours SN1.',false],[4,'u0','Two sets of genetics questions.',false]]
+ .map((a,i)=>({id:i+1,post_id:a[0],author:a[1],body:a[2],accepted:a[3],created_at:ago(1)})),
+ likes:[[1,'u1'],[1,'u4'],[3,'u2'],[3,'u3'],[3,'u4'],[4,'u1']].map(a=>({post_id:a[0],user_id:a[1]})),
+ messages:[{id:1,sender:'u1',recipient:'u0',body:'Hi! Want to revise genetics together this week?',read:false,created_at:ago(1)}],
+ notifications:[{id:1,user_id:'u0',text:'New private message',read:false,created_at:ago(1)}],bookmarks:[],reports:[],blocks:[]};
+ const name=i=>T.profiles.find(p=>p.id===i);
+ const board=()=>T.profiles.filter(p=>!p.banned).map(p=>{const c=T.comments.filter(x=>x.author===p.id);return{id:p.id,username:p.username,points:2*T.posts.filter(x=>x.author===p.id).length+5*c.length+15*c.filter(x=>x.accepted).length}});
+ function from(t){const f=[];let op='select',val,one,head,ord,lim;
+  const run=()=>{const rows=t==='leaderboard'?board():T[t];let m=rows.filter(r=>f.every(g=>g(r)));
+   if(op==='insert'){const r={id:t==='profiles'?uid:++id,created_at:ago(0),read:false,solved:false,accepted:false,[t==='posts'||t==='comments'?'author':t==='messages'?'sender':t==='blocks'?'blocker':'user_id']:uid,...val};
+    if((t==='likes'||t==='bookmarks')&&rows.some(x=>String(x.post_id)===String(r.post_id)&&x.user_id===uid))return{error:{code:'23505'}};
+    if(t==='messages'&&T.blocks.some(x=>x.blocked===r.recipient))return{error:{message:'You blocked this user'}};
+    rows.push(r);return{data:r}}
+   if(op==='update'){m.forEach(r=>Object.assign(r,val));return{data:m}}
+   if(op==='delete'){T[t]=rows.filter(r=>!m.includes(r));return{data:m}}
+   if(ord)m.sort((a,b)=>(a[ord[0]]>b[ord[0]]?1:-1)*(ord[1]?.ascending===false?-1:1));
+   const count=m.length;m=m.slice(0,lim).map(r=>t==='posts'?{...r,p:name(r.author),likes:T.likes.filter(l=>String(l.post_id)===String(r.id)),comments:[{count:T.comments.filter(c=>String(c.post_id)===String(r.id)).length}]}:t==='comments'?{...r,p:name(r.author)}:t==='messages'?{...r,s:name(r.sender),t:name(r.recipient)}:{...r});
+   return head?{count}:one&&!m[0]&&one===1?{error:{message:'Not found'}}:{data:one?m[0]||null:m}};
+  const b={select:(s,o)=>(head=o?.head,b),eq:(k,v)=>(f.push(r=>String(r[k])===String(v)),b),in:(k,v)=>(f.push(r=>v.includes(r[k])),b),order:(k,o)=>(ord=[k,o],b),limit:n=>(lim=n,b),single:()=>(one=1,b),maybeSingle:()=>(one=2,b),
+   insert:v=>(op='insert',val=v,b),update:v=>(op='update',val=v,b),delete:()=>(op='delete',b),then:(a,c)=>Promise.resolve(run()).then(a,c)};return b}
+ const sign=s=>{session=s;cb?.('',s);return Promise.resolve({data:{session:s}})};const files={};const ch={on:()=>ch,subscribe:()=>ch};
+ return{from,channel:()=>ch,rpc:async(n,a)=>{if(n==='ban'){const p=name(a.uid);if(!p.admin)p.banned=a.state}else{const c=T.comments.find(x=>String(x.id)===String(a.cid));T.comments.forEach(x=>{if(x.post_id===c.post_id)x.accepted=x===c});T.posts.find(p=>String(p.id)===String(c.post_id)).solved=true}return{}},
+  auth:{getSession:async()=>({data:{session}}),onAuthStateChange:f=>cb=f,signOut:()=>sign(null),signUp:()=>sign({user:{id:'u0'}}),signInWithPassword:()=>sign({user:{id:'u0'}}),signInWithOAuth:()=>sign({user:{id:'u0'}})},
+  storage:{from:()=>({upload:async(p,f)=>(files[p]=URL.createObjectURL(f),{}),getPublicUrl:p=>({data:{publicUrl:files[p]}})})}}
+}
+async function start(){
+ const demo=URL_.startsWith('YOUR_');$('#demo').hidden=!demo;if(demo)online=3;
+ db=demo?demoDb():supabase.createClient(URL_,KEY);
+ const load=async s=>{uid=s?.user.id;me=uid?await q(db.from('profiles').select().eq('id',uid).maybeSingle()):null;render()};
+ await load((await db.auth.getSession()).data.session);
+ db.auth.onAuthStateChange((ev,s)=>{if(s?.user.id!==uid)setTimeout(()=>load(s).catch(e=>toast(e.message)))});
+ tab();addEventListener('hashchange',async()=>{tab();await render();scrollTo({top:0,behavior:'instant'});app.classList.remove('enter');void app.offsetWidth;app.classList.add('enter')});
+ db.channel('live').on('postgres_changes',{event:'*',schema:'public'},()=>{const typing=[...app.querySelectorAll('textarea,input:not([type=hidden]):not([type=checkbox]):not([name=s])')].some(i=>i.value!==i.defaultValue);if(!typing)render()}).subscribe();
+ const c=db.channel('online');c.on('presence',{event:'sync'},()=>online=Object.keys(c.presenceState()).length).subscribe(s=>s==='SUBSCRIBED'&&c.track({}));
+}
+start().catch(e=>app.textContent=e.message);
+</script></body></html>
